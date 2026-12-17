@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Initial domain model. Detailed PoE2 item/modifier tables will be added only
+// after game data sources and versioning rules are validated.
+model GameVersion {
+  id         String   @id @default(cuid())
+  label      String   @unique
+  isCurrent  Boolean  @default(false)
+  releasedAt DateTime?
+  createdAt  DateTime @default(now())
+}
+
+model ItemSubmission {
+  id            String   @id @default(cuid())
+  sourceText    String   @db.Text
+  parsedPayload Json?
+  parseStatus   String   @default("pending")
+  gameVersionId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([parseStatus, createdAt])
+}
+
+model MarketPost {
+  id               String           @id @default(cuid())
+  itemSubmissionId String
+  status           MarketPostStatus @default(PRICE_CHECK)
+  askingPrice      Decimal?         @db.Decimal(18, 4)
+  currency         String?
+  title            String
+  description      String?          @db.Text
+  language         String           @default("en")
+  isPublished      Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([status, isPublished, createdAt])
+}
+
+enum MarketPostStatus {
+  FOR_SALE
+  SEEKING_BUYER
+  PRICE_CHECK
+  SOLD
+}
+
+model PriceSuggestion {
+  id           String   @id @default(cuid())
+  marketPostId String
+  amount       Decimal  @db.Decimal(18, 4)
+  currency     String
+  rationale    String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  @@index([marketPostId, createdAt])
+}
+
+model PriceEstimate {
+  id              String   @id @default(cuid())
+  itemFingerprint String
+  gameVersion     String
+  currency        String
+  low             Decimal  @db.Decimal(18, 4)
+  suggested       Decimal  @db.Decimal(18, 4)
+  high            Decimal  @db.Decimal(18, 4)
+  confidence      String
+  evidence        Json
+  createdAt       DateTime @default(now())
+
+  @@index([itemFingerprint, gameVersion, createdAt])
+}
